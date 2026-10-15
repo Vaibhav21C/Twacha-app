@@ -44,7 +44,8 @@ export default function App() {
         )}
       </main>
       <Footer onNavigate={navigate} />
-      <ScanStudioModal isOpen={isScanOpen} onClose={() => setIsScanOpen(false)} />
+      <ScanStudioModal isOpen={isScanOpen} onClose={() => setIsScanOpen(false)}
+        onOpenLegal={(view) => { setIsScanOpen(false); navigate(view); }} />
     </div>
   );
 }

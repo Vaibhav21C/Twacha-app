@@ -3,6 +3,7 @@ import { Camera, Wind } from 'lucide-react';
 import { useAppData } from '../../state/AppData';
 import { THEMES, cardStyle, primaryBtn, scoreColor, scoreWord } from './ui';
 import { WAQI_CREDIT } from '../../config';
+import { TodayCard } from './Plan';
 
 const t = THEMES.light;
 
@@ -23,6 +24,8 @@ export default function HomeTab({ go }) {
   const pct = program ? Math.round((day / program.total_days) * 100) : 0;
   const env = lastScan?.environment;
   const showAqi = env && env.source !== 'unavailable';
+  // On a new phone there is no saved full result yet, so fall back to the newest scan from the server.
+  const latest = lastScan?.scan || history?.scans?.[0] || null;
 
   return (
     <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px', color: t.text }}>
@@ -54,16 +57,18 @@ export default function HomeTab({ go }) {
         </div>
       </div>
 
-      {lastScan ? (
+      {latest ? (
         <div style={cardStyle(t)}>
           <div style={{ fontSize: '13px', fontWeight: '800', marginBottom: '10px' }}>Latest scan</div>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <Mini label="Acne" value={lastScan.scan.acne_score} />
-            <Mini label="Redness*" value={lastScan.scan.redness_score} />
-            <Mini label="Dryness*" value={lastScan.scan.dryness_score} />
+            <Mini label="Acne" value={latest.acne_score} />
+            <Mini label="Redness*" value={latest.redness_score} />
+            <Mini label="Dryness*" value={latest.dryness_score} />
           </div>
           <div style={{ fontSize: '11px', color: t.faint, marginTop: '8px' }}>*rough estimates. Lower is better.</div>
-          <button onClick={() => go('scan')} style={{ ...primaryBtn(t), marginTop: '12px', padding: '10px 18px', fontSize: '13px' }}>See full result</button>
+          <button onClick={() => go('scan')} style={{ ...primaryBtn(t), marginTop: '12px', padding: '10px 18px', fontSize: '13px' }}>
+            {lastScan ? 'See full result' : 'New scan'}
+          </button>
         </div>
       ) : (
         <div style={{ ...cardStyle(t), textAlign: 'center' }}>
@@ -73,6 +78,8 @@ export default function HomeTab({ go }) {
           <button onClick={() => go('scan')} style={primaryBtn(t)}><Camera size={16} /> Scan now</button>
         </div>
       )}
+
+      <TodayCard go={go} />
 
       {showAqi && (
         <div style={{ ...cardStyle(t), display: 'flex', gap: '12px', alignItems: 'center' }}>

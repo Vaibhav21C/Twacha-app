@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertCircle, Wind } from 'lucide-react';
 import { THEMES, cardStyle, scoreColor, scoreWord, GOOD, WARN } from './ui';
 import { DISCLAIMER, WAQI_CREDIT } from '../../config';
+import { PlanButton } from './Plan';
 
 function ScoreRow({ t, label, note, value }) {
   const pct = Math.max(0, Math.min(100, (value / 10) * 100));
@@ -110,6 +111,7 @@ export default function ScanResult({ result, theme = 'light' }) {
                     {f.nutrient_value != null && (
                       <span style={{ color: t.faint, fontSize: '11px' }}> ({f.nutrient_value} {f.unit}{f.source ? `, ${f.source}` : ''})</span>
                     )}
+                    <PlanButton food={f.name} kind="try" />
                   </li>
                 ))}
               </ul>
@@ -124,6 +126,7 @@ export default function ScanResult({ result, theme = 'light' }) {
                     <strong>{f.name}</strong>
                     {f.logged_recently && <span style={{ color: WARN, fontSize: '11px' }}> · you logged this recently</span>}
                     <span style={{ color: t.muted }}> · {f.reason}</span>
+                    <PlanButton food={f.name} kind="limit" />
                   </li>
                 ))}
               </ul>

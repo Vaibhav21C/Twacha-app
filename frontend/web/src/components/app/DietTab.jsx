@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useAppData } from '../../state/AppData';
 import { THEMES, cardStyle, primaryBtn, GOOD, WARN, BAD, formatDate } from './ui';
+import { localDate } from '../../api/client';
+import { PlanManager } from './Plan';
 
 const t = THEMES.light;
 
@@ -53,13 +55,16 @@ function FoodsToTry({ go }) {
 
 function FoodLog() {
   const { foodNames, foodLog, saveFoods } = useAppData();
-  const [selected, setSelected] = useState([]);
+  // Start from what is already saved for today (including foods ticked in "My plan"), so saving never wipes them.
+  const todayFoods = useMemo(() => foodLog.find((l) => l.log_date === localDate())?.foods_eaten || [], [foodLog]);
+  const [edited, setEdited] = useState(null);
+  const selected = edited ?? todayFoods;
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const list = useMemo(() => foodNames.filter((n) => n.toLowerCase().includes(q.trim().toLowerCase())), [foodNames, q]);
 
-  const toggle = (n) => setSelected((s) => (s.includes(n) ? s.filter((x) => x !== n) : [...s, n]));
+  const toggle = (n) => setEdited((selected.includes(n) ? selected.filter((x) => x !== n) : [...selected, n]));
 
   const save = async () => {
     if (!selected.length || busy) return;
@@ -67,7 +72,7 @@ function FoodLog() {
     try {
       await saveFoods(selected);
       setMsg({ ok: true, text: 'Saved. Your next scan will take this into account.' });
-      setSelected([]);
+      setEdited(null);
     } catch (e) {
       setMsg({ ok: false, text: e.message });
     } finally {
@@ -78,7 +83,7 @@ function FoodLog() {
   return (
     <>
       <p style={{ fontSize: '12px', color: t.muted, lineHeight: 1.5 }}>
-        Tap the foods you ate today. Saving replaces today's list. Foods from the last 3 days are not suggested to you as new.
+        Tap the foods you ate today (foods you ticked in My plan are already selected), then save. Foods from the last 3 days are not suggested to you as new.
       </p>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search foods" aria-label="Search foods"
         style={{ padding: '11px 14px', borderRadius: '14px', border: '1px solid #ded6c6', fontSize: '14px', backgroundColor: '#fff' }} />
@@ -94,7 +99,7 @@ function FoodLog() {
           );
         })}
       </div>
-      <button style={primaryBtn(t, !selected.length || busy)} disabled={!selected.length || busy} onClick={save}>
+      <button style={primaryBtn(t, !selected.length || busy || edited === null)} disabled={!selected.length || busy || edited === null} onClick={save}>
         {busy ? 'Saving...' : `Save today's log${selected.length ? ` (${selected.length})` : ''}`}
       </button>
       {msg && <p role="status" style={{ fontSize: '13px', color: msg.ok ? GOOD : BAD }}>{msg.text}</p>}
@@ -151,11 +156,12 @@ function Skincare() {
 }
 
 export default function DietTab({ go }) {
-  const [view, setView] = useState('foods');
+  const [view, setView] = useState('plan');
   return (
     <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px', color: t.text }}>
-      <div className="font-serif" style={{ fontSize: '24px', fontWeight: '700' }}>Diet and skin plan</div>
-      <Segmented value={view} onChange={setView} items={[['foods', 'Foods to try'], ['log', 'Food log'], ['skin', 'Skin care']]} />
+      <div className="font-serif" style={{ fontSize: '24px', fontWeight: '700' }}>Diet and plan</div>
+      <Segmented value={view} onChange={setView} items={[['plan', 'My plan'], ['foods', 'Ideas'], ['log', 'Food log'], ['skin', 'Skin care']]} />
+      {view === 'plan' && <PlanManager go={go} />}
       {view === 'foods' && <FoodsToTry go={go} />}
       {view === 'log' && <FoodLog />}
       {view === 'skin' && <Skincare />}

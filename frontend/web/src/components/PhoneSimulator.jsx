@@ -3,7 +3,7 @@ import { Home, Camera, TrendingUp, BookOpen, User, ArrowLeft } from 'lucide-reac
 import { AppDataProvider, useAppData } from '../state/AppData';
 import { wake } from '../api/client';
 import Splash from './app/Splash';
-import Onboarding from './app/Onboarding';
+import AuthScreen from './app/AuthScreen';
 import HomeTab from './app/HomeTab';
 import ScanTab from './app/ScanTab';
 import TimelineTab from './app/TimelineTab';
@@ -46,13 +46,15 @@ function NavButton({ active, onClick, title, children }) {
 }
 
 function AppShell({ onOpenLegal, mobile }) {
-  const { profile } = useAppData();
+  const { user, sessionKey } = useAppData();
   const [ready, setReady] = useState(false);
   const [progress, setProgress] = useState(0);
   const [phaseText, setPhaseText] = useState('Starting up...');
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [tab, setTab] = useState('home');
+  // The selected tab belongs to one login session, so every new login starts on Home (derived, no effect needed).
+  const [tabState, setTabState] = useState({ session: 0, tab: 'home' });
+  const tab = tabState.session === sessionKey ? tabState.tab : 'home';
   const scroller = useRef(null);
 
   // Splash: the progress bar follows the real server wake-up (free hosting sleeps).
@@ -87,16 +89,16 @@ function AppShell({ onOpenLegal, mobile }) {
   }, [attempt, ready]);
 
   const go = useCallback((t) => {
-    setTab(t);
+    setTabState({ session: sessionKey, tab: t });
     if (scroller.current) scroller.current.scrollTop = 0;
-  }, []);
+  }, [sessionKey]);
 
   let screen;
   if (!ready) {
     screen = <Splash progress={Math.round(progress)} phaseText={phaseText} failed={failed}
       onRetry={() => setAttempt((a) => a + 1)} onContinue={() => setReady(true)} />;
-  } else if (!profile?.consent) {
-    screen = <Onboarding onOpenLegal={onOpenLegal} />;
+  } else if (!user) {
+    screen = <AuthScreen onOpenLegal={onOpenLegal} />;
   } else {
     screen = (
       <div style={{ flex: 1, backgroundColor: '#f6f5f1', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
@@ -122,7 +124,7 @@ function AppShell({ onOpenLegal, mobile }) {
               boxShadow: '0 6px 18px rgba(255, 107, 0, 0.55)', transform: 'translateY(-10px)'
             }}
           ><Camera size={21} /></button>
-          <NavButton active={tab === 'diet'} onClick={() => go('diet')} title="Diet and food log"><BookOpen size={20} /></NavButton>
+          <NavButton active={tab === 'diet'} onClick={() => go('diet')} title="Diet and plan"><BookOpen size={20} /></NavButton>
           <NavButton active={tab === 'about'} onClick={() => go('about')} title="About"><User size={20} /></NavButton>
         </nav>
       </div>
