@@ -12,6 +12,8 @@ npm install
 cp .env.example .env      # set VITE_API_BASE_URL to your backend
 npm run dev               # http://localhost:5173/   (add ?mode=app for the app view)
 npm run lint && npm run build
+npm run check:assistant   # tests the Ask Twacha quick-answer logic (plain Node, no browser)
+npm run check:journey     # tests the 30-day journey, 3/4-day rhythm, scan comparison and reminders (plain Node)
 ```
 
 `VITE_API_BASE_URL` is read at build time (set it in Netlify's environment variables as well).

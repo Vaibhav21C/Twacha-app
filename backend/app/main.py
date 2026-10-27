@@ -8,13 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from .database import Base, engine, SessionLocal, ensure_columns
 from .models import SkinScan, Program, DietaryLog, PlanItem, User
 from .auth import get_current_user
-from .routers import scans, accounts, plan
+from .routers import scans, accounts, plan, summary
 
 def _utcnow():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-app = FastAPI(title="Twacha API", version="0.5.0")
+app = FastAPI(title="Twacha API", version="0.6.0")
 
 # Browser clients (the website and the app's WebView) need CORS.
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
@@ -22,6 +22,7 @@ app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "*").
 app.include_router(accounts.router)
 app.include_router(scans.router)
 app.include_router(plan.router)
+app.include_router(summary.router)
 
 
 @app.on_event("startup")

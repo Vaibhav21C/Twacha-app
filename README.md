@@ -21,7 +21,14 @@ A skin and diet wellness tracker prototype. Log in, take a face photo, and the a
 | Evidence tier and source note on every suggestion (none labelled "clinical") | Working |
 | Food log that personalises suggestions (foods logged in the last 3 days are not offered as new) | Working |
 | **My plan**: add foods from a result ("try" or "eat less"), weekly goals, tick "ate today", logging streak, weekly summary | Working |
+| **Your week** on Home: seven-day dots for scans and food logs, this week's average score next to last week's, plan goals met, poor-air days. It only describes; it never says what caused a change | Working |
+| **Photo check on the phone** before upload: warns about a dark, blurry, washed-out, unevenly lit or small photo, and offers Retake or Use anyway (the server still decides) | Working; thresholds tried on only a handful of photos |
+| **Ask Twacha**: quick answers (week, why a score changed, foods, plan, air, scan tips, privacy, deleting data) worked out from the user's own data. A fixed-topic helper, **not an AI model**; nothing typed is sent anywhere | Working |
 | Scan history, program day (day X of 30) and acne trend | Working |
+| **30-day journey** (Progress): one dot per day, filled where you scanned, with a suggested **scan every 3 or 4 days** (your choice, kept on the phone). The Home card shows "next scan" (due, late, or a date). A suggestion only: nothing is enforced | Working; tested with a faked clock |
+| **Bell**: in-app reminders worked out on the phone (scan due or late, foods not ticked today, logging streak, 30 days up). They show only inside the app | Working. **Not push notifications** |
+| **Scan comparison**: a new result shows the scan next to your last scan or your first (three scores, "about the same" under 0.5, previews as Then / Now). It describes changes in photo-based estimates and never says why | Working |
+| Soft hand-drawn plant and food doodles on cards and empty screens. Decoration only, hidden from screen readers | Working |
 | Photos processed in memory and never stored | Working |
 | Delete scans and logs, or delete the whole account | Working |
 | Web app and Android app (React + Capacitor) wired to the API | Working in tests with a headless browser; **not yet tested on a real Android phone** |
@@ -33,9 +40,10 @@ The React + Capacitor app (also shown on the website at `?mode=app`) talks to th
 
 - **Splash:** animated start screen. Its progress bar follows the real server wake-up (free hosting sleeps).
 - **Sign up / log in:** email, password, first name, optional city, consent. The login is kept on the phone until you log out.
-- **Home:** day X of 30, latest scan, **today's plan** (tick foods you ate), air-quality card (hidden when unavailable, tagged when it is a demo value).
-- **Scan:** take or choose a photo, or use the live camera. The photo is resized on the phone and sent to `POST /api/scan/`. Shows scores, quality notes, foods to try with an evidence note and a **+ Plan** button. Bad photos show a readable message.
-- **Progress:** acne-score chart and a list of scans. Small photo previews are kept on the phone only and can be deleted.
+- **Top bar (every screen):** the Twacha name, an **Ask Twacha** button and the **bell** (unread count; opens the reminders list).
+- **Home:** one card with day X of 30, the latest scan and **next scan** (due, late or a date), then **today's plan** (tick foods you ate), **Your week**, an **Ask Twacha** card, air-quality card (hidden when unavailable, tagged when it is a demo value).
+- **Scan:** take or choose a photo, or use the live camera. The photo is resized on the phone and sent to `POST /api/scan/`. Shows scores, quality notes, a **comparison with your last or first scan**, foods to try with an evidence note and a **+ Plan** button. Before upload the phone checks light and sharpness and suggests a retake if needed; the live camera shows a face oval. Bad photos show a readable message.
+- **Progress:** the **30-day journey** (dots, next scan, 3 or 4 day rhythm), acne-score chart and a list of scans. Small photo previews are kept on the phone only and can be deleted.
 - **Diet and plan:** **My plan** (weekly goals, seven-day dots, goal stepper), food ideas, a food log, and general skin-care habits.
 - **About:** your account, change password, log out, limitations, credits, and delete options.
 
@@ -145,6 +153,7 @@ Send `Authorization: Bearer <token>` on everything except `/health`, `/api/foods
 | POST | `/api/plan/` | `{food, kind: "try"\|"limit", target_days?}` add a food (max 12) |
 | PUT / DELETE | `/api/plan/{id}` | change the weekly goal / remove |
 | POST | `/api/plan/check` | `{food, done, log_date?}` tick or untick a food for a day (edits the food log) |
+| GET | `/api/summary/week?today=YYYY-MM-DD&tz_offset=330` | last 7 days vs the 7 before: scans, food days, average scores and direction, poor-air days, plan goals, plain-language `highlights` |
 | DELETE | `/api/data/` | deletes your scans, logs and plan; keeps the account |
 | GET | `/health` | liveness and whether the acne model is loaded |
 | POST | `/demo/seed`, `/demo/reset` | only when `ENABLE_DEMO=1`; synthetic history for the logged-in user |
@@ -182,6 +191,7 @@ Render start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - **Nutrient weights** are placeholders chosen by the team, not taken from the cited papers. Evidence for diet and acne is mixed; suggestions are things to try, not treatment.
 - **My plan only counts what you tick or log.** Change in score between scans can come from lighting and photo quality, so the app never claims the plan caused it.
 - **Accounts:** no email verification, so an email address is not proven to belong to the person. No "forgot password": a user who forgets it must register again. The login token is kept in the phone's local storage.
+- **Ask Twacha** answers a fixed set of topics from the app's own data. It is not an AI model, cannot answer other questions, and says so. The photo check cannot tell whether a face is in the picture (the server does that).
 - **Lighting and camera** change scores. Use daylight and a neutral face.
 - **Free hosting** sleeps after inactivity; the first request can take about a minute.
 - **Demo history** from `/demo/seed` is synthetic.

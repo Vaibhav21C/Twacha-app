@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:assistant": "node scripts/check-assistant.mjs",
+    "check:journey": "node scripts/check-journey.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

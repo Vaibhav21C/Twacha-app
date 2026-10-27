@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Home, Camera, TrendingUp, BookOpen, User, ArrowLeft } from 'lucide-react';
+import { Home, Camera, TrendingUp, BookOpen, User, ArrowLeft, Bell, MessageCircle } from 'lucide-react';
 import { AppDataProvider, useAppData } from '../state/AppData';
 import { wake } from '../api/client';
 import Splash from './app/Splash';
@@ -9,6 +9,9 @@ import ScanTab from './app/ScanTab';
 import TimelineTab from './app/TimelineTab';
 import DietTab from './app/DietTab';
 import AboutTab from './app/AboutTab';
+import AskSheet from './app/AskSheet';
+import NotificationModal from './app/NotificationModal';
+import { Doodle } from './app/BotanicalDoodles';
 
 const MIN_SPLASH_MS = 1800;
 
@@ -45,8 +48,26 @@ function NavButton({ active, onClick, title, children }) {
   );
 }
 
+function TopButton({ label, onClick, badge = 0, children }) {
+  return (
+    <button onClick={onClick} aria-label={label} title={label} style={{
+      position: 'relative', width: '38px', height: '38px', borderRadius: '50%', border: '1px solid #e9e4d8', backgroundColor: '#fff',
+      color: '#19231c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0
+    }}>
+      {children}
+      {badge > 0 && (
+        <span aria-hidden="true" style={{
+          position: 'absolute', top: '-3px', right: '-3px', minWidth: '17px', height: '17px', borderRadius: '9999px', backgroundColor: '#ff6b00',
+          color: '#fff', fontSize: '10px', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px',
+          border: '2px solid #f6f5f1', boxSizing: 'content-box'
+        }}>{badge > 9 ? '9+' : badge}</span>
+      )}
+    </button>
+  );
+}
+
 function AppShell({ onOpenLegal, mobile }) {
-  const { user, sessionKey } = useAppData();
+  const { user, sessionKey, unreadNotes } = useAppData();
   const [ready, setReady] = useState(false);
   const [progress, setProgress] = useState(0);
   const [phaseText, setPhaseText] = useState('Starting up...');
@@ -55,6 +76,12 @@ function AppShell({ onOpenLegal, mobile }) {
   // The selected tab belongs to one login session, so every new login starts on Home (derived, no effect needed).
   const [tabState, setTabState] = useState({ session: 0, tab: 'home' });
   const tab = tabState.session === sessionKey ? tabState.tab : 'home';
+  const [askState, setAskState] = useState({ session: 0, open: false });      // the Ask Twacha sheet; closes on log out
+  const askOpen = askState.session === sessionKey && askState.open;
+  const setAsk = useCallback((open) => setAskState({ session: sessionKey, open }), [sessionKey]);
+  const [notesState, setNotesState] = useState({ session: 0, open: false });  // the bell's list; closes on log out
+  const notesOpen = notesState.session === sessionKey && notesState.open;
+  const setNotes = useCallback((open) => setNotesState({ session: sessionKey, open }), [sessionKey]);
   const scroller = useRef(null);
 
   // Splash: the progress bar follows the real server wake-up (free hosting sleeps).
@@ -102,8 +129,23 @@ function AppShell({ onOpenLegal, mobile }) {
   } else {
     screen = (
       <div style={{ flex: 1, backgroundColor: '#f6f5f1', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
+        <header style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 16px 4px', flexShrink: 0,
+          backgroundColor: '#f6f5f1'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Doodle name="leaf" size={22} opacity={0.9} />
+            <span className="font-serif" style={{ fontSize: '20px', fontWeight: '700', color: '#19231c' }}>Twacha</span>
+          </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <TopButton label="Ask Twacha" onClick={() => setAsk(true)}><MessageCircle size={18} /></TopButton>
+            <TopButton label={unreadNotes > 0 ? `Notifications, ${unreadNotes} unread` : 'Notifications'} onClick={() => setNotes(true)} badge={unreadNotes}>
+              <Bell size={18} />
+            </TopButton>
+          </div>
+        </header>
         <div ref={scroller} style={{ flex: 1, overflowY: 'auto', paddingBottom: '96px' }}>
-          {tab === 'home' && <HomeTab go={go} />}
+          {tab === 'home' && <HomeTab go={go} onAsk={() => setAsk(true)} />}
           {tab === 'scan' && <ScanTab go={go} />}
           {tab === 'timeline' && <TimelineTab go={go} />}
           {tab === 'diet' && <DietTab go={go} />}
@@ -127,6 +169,8 @@ function AppShell({ onOpenLegal, mobile }) {
           <NavButton active={tab === 'diet'} onClick={() => go('diet')} title="Diet and plan"><BookOpen size={20} /></NavButton>
           <NavButton active={tab === 'about'} onClick={() => go('about')} title="About"><User size={20} /></NavButton>
         </nav>
+        {askOpen && <AskSheet go={go} onClose={() => setAsk(false)} />}
+        {notesOpen && <NotificationModal go={go} onClose={() => setNotes(false)} />}
       </div>
     );
   }

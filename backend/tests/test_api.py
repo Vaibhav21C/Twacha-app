@@ -446,3 +446,112 @@ def test_real_photo(client, path):
         for rec in j["recommendations"]:
             assert rec["evidence_tier"] != "clinical"
             assert "Fabbrocini" not in (rec["source_note"] or "")
+
+
+# ── Weekly summary ───────────────────────────────────────────────────────────
+
+def _add_scans(uid, rows):
+    """rows: (days_ago, hour_utc, acne, redness, dryness, aqi_band). Inserts scans directly with known dates."""
+    from app.database import SessionLocal
+    from app.models import SkinScan
+    db = SessionLocal()
+    try:
+        base = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
+        for days_ago, hour, a, r, d, band in rows:
+            db.add(SkinScan(created_at=base - timedelta(days=days_ago) + timedelta(hours=hour), day_number=1, user_id=uid,
+                            acne_score=a, redness_score=r, dryness_score=d, ita_value=40.0,
+                            local_aqi=None if band is None else 150, pm25=None, dominant_pollutant=None, aqi_band=band))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _uid(client, h):
+    return client.get("/api/me", headers=h).json()["id"]
+
+
+def test_week_requires_login_and_validates_input(client):
+    assert client.get("/api/summary/week").status_code == 401
+    _, h = signup(client)
+    assert client.get("/api/summary/week?tz_offset=5000", headers=h).status_code == 422
+    assert client.get("/api/summary/week?today=2001-01-01", headers=h).status_code == 422
+
+
+def test_week_for_a_new_account_is_empty_but_valid(client):
+    _, h = signup(client)
+    w = client.get("/api/summary/week", headers=h).json()
+    assert w["scans_this_week"] == 0 and w["food_days"] == 0 and w["logging_streak"] == 0
+    assert w["scan_days"] == [False] * 7 and w["log_days"] == [False] * 7
+    assert all(m["this_week"] is None and m["direction"] is None for m in w["metrics"])
+    assert w["air"] is None and w["plan"] is None
+    assert any("No scans" in s for s in w["highlights"])
+    assert "does not show what caused" in w["note"] or "does not show" in w["note"]
+
+
+def test_week_averages_changes_and_direction(client):
+    _, h = signup(client)
+    uid = _uid(client, h)
+    _add_scans(uid, [
+        (1, 12, 4.0, 3.0, 5.0, None), (2, 12, 5.0, 3.2, 5.0, None),          # this week: acne avg 4.5
+        (8, 12, 7.0, 3.0, 5.0, None), (9, 12, 6.0, 3.0, 5.0, None),          # last week: acne avg 6.5
+    ])
+    w = client.get("/api/summary/week", headers=h).json()
+    m = {x["key"]: x for x in w["metrics"]}
+    assert (w["scans_this_week"], w["scans_last_week"]) == (2, 2)
+    assert m["acne"]["this_week"] == 4.5 and m["acne"]["last_week"] == 6.5
+    assert m["acne"]["change"] == -2.0 and m["acne"]["direction"] == "lower"
+    assert m["redness"]["direction"] == "same"                               # 3.1 vs 3.0 is inside the noise band
+    assert m["dryness"]["direction"] == "same"
+    assert sum(w["scan_days"]) == 2
+    text = " ".join(w["highlights"])
+    assert "acne score averaged 4.5" in text and "Lower is better" in text
+    assert "caused" not in text and "because" not in text                       # describes, never explains
+
+
+def test_week_with_nothing_last_week_does_not_invent_a_comparison(client):
+    _, h = signup(client)
+    _add_scans(_uid(client, h), [(1, 12, 4.0, 3.0, 5.0, None)])
+    w = client.get("/api/summary/week", headers=h).json()
+    assert all(m["change"] is None and m["direction"] is None for m in w["metrics"])
+    assert any("nothing to compare" in s for s in w["highlights"])
+
+
+def test_week_is_isolated_between_users(client):
+    _, a = signup(client)
+    _, b = signup(client)
+    _add_scans(_uid(client, a), [(1, 12, 9.0, 9.0, 9.0, "poor")])
+    wb = client.get("/api/summary/week", headers=b).json()
+    assert wb["scans_this_week"] == 0 and wb["air"] is None
+    assert client.get("/api/summary/week", headers=a).json()["scans_this_week"] == 1
+
+
+def test_week_uses_the_users_own_calendar_day(client):
+    _, h = signup(client)
+    # yesterday 20:00 UTC is 01:30 on the next day for someone at UTC+5:30, so it counts as "today" for them
+    _add_scans(_uid(client, h), [(1, 20, 4.0, 3.0, 5.0, None)])
+    today = datetime.now(timezone.utc).date().isoformat()
+    utc_view = client.get(f"/api/summary/week?today={today}&tz_offset=0", headers=h).json()
+    ist_view = client.get(f"/api/summary/week?today={today}&tz_offset=330", headers=h).json()
+    assert utc_view["scan_days"] == [False] * 5 + [True, False]
+    assert ist_view["scan_days"] == [False] * 6 + [True]
+
+
+def test_week_air_plan_and_food_days(client):
+    _, h = signup(client)
+    _add_scans(_uid(client, h), [(1, 10, 4, 3, 5, "poor"), (1, 14, 4, 3, 5, "good"),     # same day: the worst reading counts
+                                 (2, 12, 4, 3, 5, "good")])
+    foods = client.get("/api/foods/").json()
+    assert client.post("/api/plan/", json={"food": foods[0], "kind": "try"}, headers=h).status_code == 201
+    assert client.post("/api/plan/check", json={"food": foods[0], "done": True}, headers=h).status_code == 200
+    w = client.get("/api/summary/week", headers=h).json()
+    assert w["air"] == {"days_with_reading": 2, "poor_days": 1}
+    assert w["plan"] == {"goals_met": 0, "goals_total": 1}                               # default goal is 4 days, ticked 1
+    assert w["food_days"] == 1 and w["log_days"][6] is True and w["logging_streak"] == 1
+    assert any("poor or worse on 1 of 2 days" in s for s in w["highlights"])
+
+
+def test_week_ignores_scans_older_than_two_weeks(client):
+    _, h = signup(client)
+    _add_scans(_uid(client, h), [(20, 12, 9.0, 9.0, 9.0, "severe")])
+    w = client.get("/api/summary/week", headers=h).json()
+    assert w["scans_this_week"] == 0 and w["scans_last_week"] == 0 and w["air"] is None

@@ -134,3 +134,7 @@ export const setPlanTarget = (id, target_days) => request(`/api/plan/${id}`, { m
 export const removePlanItem = (id) => request(`/api/plan/${id}`, { method: 'DELETE' });
 export const checkPlanFood = (food, done, log_date = localDate()) =>
   request('/api/plan/check', { method: 'POST', json: { food, done, log_date } });
+
+// ── Weekly summary ────────────────────────────────────────────────────────────
+// tz_offset is minutes east of UTC (India = 330), so the server groups scans by the user's own calendar day.
+export const getWeek = () => request(`/api/summary/week?today=${localDate()}&tz_offset=${-new Date().getTimezoneOffset()}`);

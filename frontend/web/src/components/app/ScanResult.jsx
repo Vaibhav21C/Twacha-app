@@ -3,6 +3,7 @@ import { AlertCircle, Wind } from 'lucide-react';
 import { THEMES, cardStyle, scoreColor, scoreWord, GOOD, WARN } from './ui';
 import { DISCLAIMER, WAQI_CREDIT } from '../../config';
 import { PlanButton } from './Plan';
+import ScanCompare from './ScanCompare';
 
 function ScoreRow({ t, label, note, value }) {
   const pct = Math.max(0, Math.min(100, (value / 10) * 100));
@@ -35,7 +36,8 @@ const TREND_TEXT = {
   insufficient_data: 'Not enough scans yet to show a trend (needs at least 3 earlier scans).'
 };
 
-export default function ScanResult({ result, theme = 'light' }) {
+/** compare (optional): { scans, thumbs, cadence }. When given, the result shows this scan next to earlier ones. */
+export default function ScanResult({ result, theme = 'light', compare }) {
   const t = THEMES[theme];
   const { scan, environment, recommendations = [], quality_notes = [] } = result;
   const showAqi = environment && environment.source !== 'unavailable';
@@ -61,6 +63,8 @@ export default function ScanResult({ result, theme = 'light' }) {
         <ScoreRow t={t} label="Dryness" note="rough estimate" value={scan.dryness_score} />
         {trend && <p style={{ fontSize: '12px', color: t.muted, marginTop: '4px' }}>{TREND_TEXT[trend]}</p>}
       </div>
+
+      {compare && <ScanCompare t={t} current={scan} scans={compare.scans} thumbs={compare.thumbs} cadence={compare.cadence} />}
 
       {showAqi && (
         <div style={{ ...cardStyle(t), display: 'flex', gap: '12px', alignItems: 'center' }}>

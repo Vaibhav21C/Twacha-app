@@ -26,6 +26,7 @@ export default function PrivacyPolicy({ onBack }) {
             'Your account: email address, first name, city (optional), when you accepted this policy, and a scrambled (bcrypt) version of your password. We never store the password itself and cannot read it.',
             'Your scan scores (acne, redness, dryness, a skin-tone value), the date, and the air-quality reading for your city at that time.',
             'The foods you log, and the foods you add to your plan with your weekly goals.',
+            'Your week summary is worked out on the server from the scores and food logs above. It adds nothing new to what we store.',
             'We do not ask for your phone number, address or date of birth.'
           ]
         },
@@ -34,7 +35,9 @@ export default function PrivacyPolicy({ onBack }) {
           bullets: [
             'A login token, so you do not have to type your password every time. Logging out removes it.',
             'Your latest full result, so the app can show it without asking the server again.',
-            'Small preview thumbnails of your photos for your timeline, if you chose to keep them. You can delete them from the Progress screen. They are kept per account on this phone.'
+            'Small preview thumbnails of your photos for your timeline, if you chose to keep them. You can delete them from the Progress screen. They are kept per account on this phone.',
+            'Your scan rhythm (every 3 or 4 days) and which reminders you have already read. The reminders (the bell) are worked out on your phone from your own scans, plan and log, and they show only inside the app. Twacha does not send push notifications, emails or texts.',
+            'The photo check (light and sharpness) and the Ask Twacha quick answers run on your phone. What you type into Ask Twacha is not sent anywhere and is forgotten when you close it.'
           ]
         },
         {

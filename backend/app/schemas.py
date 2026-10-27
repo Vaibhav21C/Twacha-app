@@ -281,3 +281,41 @@ class PlanSummary(BaseModel):
     max_items:      int
     note:           str = ("Changes in score can come from lighting and photo quality, so this does not show "
                            "that the plan caused them.")
+
+
+# ── Weekly summary ("Your week") ─────────────────────────────────────────────
+
+class WeekMetric(BaseModel):
+    key:        str                      # acne | redness | dryness
+    label:      str
+    this_week:  Optional[float] = None   # average of this week's scans, 0-10 (lower is better)
+    last_week:  Optional[float] = None
+    change:     Optional[float] = None   # this_week - last_week, only when both weeks have scans
+    direction:  Optional[Literal["lower", "higher", "same"]] = None   # "lower" = a lower score than last week
+
+
+class WeekAir(BaseModel):
+    days_with_reading: int
+    poor_days:         int               # days whose worst reading was "poor" or worse
+
+
+class WeekPlan(BaseModel):
+    goals_met:   int
+    goals_total: int
+
+
+class WeekSummary(BaseModel):
+    today:          date
+    first_day:      date                 # first day of the 7-day window (today - 6)
+    scans_this_week: int
+    scans_last_week: int
+    scan_days:      List[bool]           # 7 entries, oldest first: any scan that day
+    log_days:       List[bool]           # 7 entries, oldest first: any food logged that day
+    food_days:      int
+    logging_streak: int
+    metrics:        List[WeekMetric]
+    air:            Optional[WeekAir] = None
+    plan:           Optional[WeekPlan] = None
+    highlights:     List[str]            # plain sentences the app can show as they are
+    note:           str = ("Scores come from photos, so lighting and angle can move them. This describes what you "
+                           "scanned and logged. It does not show what caused a change.")

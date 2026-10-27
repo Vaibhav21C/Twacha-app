@@ -10,6 +10,5 @@ export const TEAM = [];
 // Contact email shown in the privacy policy and About screen (leave '' to hide).
 export const CONTACT_EMAIL = '';
 
-export const DISCLAIMER = 'Experimental estimate for a class project. Not a medical diagnosis.';
-
-export const WAQI_CREDIT = 'Air quality data: World Air Quality Index Project (aqicn.org)';
+// Shared strings live in texts.js (so they can be used without the browser build); re-exported here for the screens.
+export { DISCLAIMER, WAQI_CREDIT } from './texts.js';

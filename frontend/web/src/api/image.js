@@ -3,7 +3,7 @@
 
 const MAX_SIDE = 1280;
 
-async function toBitmap(blob) {
+export async function toBitmap(blob) {
   if (typeof createImageBitmap === 'function') {
     try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch { /* fall through */ }
   }

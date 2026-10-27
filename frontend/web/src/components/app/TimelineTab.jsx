@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useAppData } from '../../state/AppData';
 import LineChart from './LineChart';
+import JourneyCard from './JourneyCard';
+import { DoodleEmpty } from './BotanicalDoodles';
 import { THEMES, cardStyle, ghostBtn, scoreColor, formatDate, formatDateTime } from './ui';
 
 const t = THEMES.light;
@@ -29,10 +31,15 @@ export default function TimelineTab({ go }) {
         </div>
       )}
 
+      {history && <JourneyCard />}
+
       {history && scans.length === 0 && (
-        <div style={{ ...cardStyle(t), textAlign: 'center', fontSize: '14px', color: t.muted, lineHeight: 1.55 }}>
-          No scans yet.{' '}
-          <button onClick={() => go('scan')} style={{ background: 'none', border: 'none', color: t.accent, fontWeight: '700', cursor: 'pointer', fontSize: '14px' }}>Take your first scan</button>
+        <div style={{ ...cardStyle(t), fontSize: '14px', color: t.muted, lineHeight: 1.55 }}>
+          <DoodleEmpty name="sprig">
+            <span>No scans yet.{' '}
+              <button onClick={() => go('scan')} style={{ background: 'none', border: 'none', color: t.accent, fontWeight: '700', cursor: 'pointer', fontSize: '14px' }}>Take your first scan</button>
+            </span>
+          </DoodleEmpty>
         </div>
       )}
 

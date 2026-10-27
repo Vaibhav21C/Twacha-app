@@ -7,7 +7,7 @@ import { THEMES, primaryBtn, ghostBtn } from './ui';
 const t = THEMES.light;
 
 export default function ScanTab({ go }) {
-  const { lastScan } = useAppData();
+  const { lastScan, history, thumbs, cadence } = useAppData();
   const [result, setResult] = useState(lastScan);
   const [scanning, setScanning] = useState(!lastScan);
 
@@ -20,7 +20,7 @@ export default function ScanTab({ go }) {
         <ScanCapture onResult={(r) => { setResult(r); setScanning(false); }} />
       ) : (
         <>
-          <ScanResult result={result} />
+          <ScanResult result={result} compare={{ scans: history?.scans || [], thumbs, cadence }} />
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button style={primaryBtn(t)} onClick={() => go('diet')}>Log what I ate</button>
             <button style={ghostBtn(t)} onClick={() => setScanning(true)}>New scan</button>

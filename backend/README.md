@@ -42,6 +42,7 @@ Everything except `/health`, `/api/foods/` and the two auth calls needs `Authori
 | POST | /api/plan/ | `{food, kind: "try"\|"limit", target_days?}`; food must be a canonical name; max 12 items; defaults 4 (try) and 2 (limit) |
 | PUT / DELETE | /api/plan/{id} | change the weekly goal (try 1 to 7, limit 0 to 6) / remove |
 | POST | /api/plan/check | `{food, done, log_date?}` tick or untick a food on one of the last 7 days (edits that day's food log) |
+| GET  | /api/summary/week?today=YYYY-MM-DD&tz_offset=330 | "Your week": scans and food logged on each of the last 7 days, average acne/redness/dryness this week vs last week (`direction` is `lower`, `higher` or `same`, with a 0.5 noise band), poor-air days, plan goals met, plain-language `highlights`. `tz_offset` is minutes east of UTC so days follow the user's calendar. Describes only; never says what caused a change |
 | DELETE | /api/data/ | deletes your scans, logs, plan and program; keeps the account |
 | GET  | /health | liveness + whether the acne model is loaded |
 | POST | /demo/seed, /demo/reset | only when `ENABLE_DEMO=1`. SYNTHETIC history for the class demo, for the logged-in user only |

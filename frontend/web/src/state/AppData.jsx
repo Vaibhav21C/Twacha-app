@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as api from '../api/client';
 import { prepareImage, makeThumbnail } from '../api/image';
+import { CADENCES, DEFAULT_CADENCE, buildJourney, localDateKey } from '../ScanTimeline';
+import { buildNotifications } from '../notifications';
 
 const USER_KEY = 'twacha.user';
 const KEEP_KEY = 'twacha.keepThumbnails';
@@ -38,12 +40,17 @@ export function AppDataProvider({ children }) {
   const [foodNames, setFoodNames] = useState([]);
   const [plan, setPlan] = useState(null);       // PlanSummary from the server, or null until loaded
   const [planError, setPlanError] = useState(null);
+  const [week, setWeek] = useState(null);     // WeekSummary from the server, or null until loaded
+  // Kept on the phone, per account: how often to suggest a scan (3 or 4 days) and which in-app reminders were already read.
+  const [cadence, setCadenceState] = useState(() => (initialId ? read(userKey(initialId, 'cadence'), DEFAULT_CADENCE) : DEFAULT_CADENCE));
+  const [readNotes, setReadNotes] = useState(() => (initialId ? read(userKey(initialId, 'notesRead'), []) : []));
 
   const uid = user?.id;
 
   const resetData = useCallback(() => {
     setLastScan(null); setThumbs({}); setHistory(null); setHistoryError(null);
-    setFoodLog([]); setPlan(null); setPlanError(null);
+    setFoodLog([]); setPlan(null); setPlanError(null); setWeek(null);
+    setCadenceState(DEFAULT_CADENCE); setReadNotes([]);
   }, []);
 
   const enterSession = useCallback((auth) => {
@@ -52,6 +59,8 @@ export function AppDataProvider({ children }) {
     resetData();
     setLastScan(read(userKey(auth.user.id, 'lastScan'), null));
     setThumbs(read(userKey(auth.user.id, 'thumbs'), {}));
+    setCadenceState(read(userKey(auth.user.id, 'cadence'), DEFAULT_CADENCE));
+    setReadNotes(read(userKey(auth.user.id, 'notesRead'), []));
     setSessionMessage(null);
     setSessionKey((k) => k + 1);
     setUser(auth.user);
@@ -99,6 +108,10 @@ export function AppDataProvider({ children }) {
     }
   }, []);
 
+  const refreshWeek = useCallback(async () => {
+    try { setWeek(await api.getWeek()); } catch { /* the card simply stays hidden */ }
+  }, []);
+
   const loadFoodNames = useCallback(async () => {
     try { setFoodNames(await api.getFoods()); } catch { /* picker stays empty */ }
   }, []);
@@ -108,9 +121,10 @@ export function AppDataProvider({ children }) {
       refreshHistory();
       refreshLog();
       refreshPlan();
+      refreshWeek();
       loadFoodNames();
     }
-  }, [uid, refreshHistory, refreshLog, refreshPlan, loadFoodNames]);
+  }, [uid, refreshHistory, refreshLog, refreshPlan, refreshWeek, loadFoodNames]);
 
   // ── Account actions ──
   const signUp = useCallback(async ({ email, password, name, city, keep }) => {
@@ -138,7 +152,7 @@ export function AppDataProvider({ children }) {
   }, []);
 
   const clearLocalFor = useCallback((id) => {
-    if (id) ['lastScan', 'thumbs'].forEach((n) => remove(userKey(id, n)));
+    if (id) ['lastScan', 'thumbs', 'cadence', 'notesRead'].forEach((n) => remove(userKey(id, n)));
   }, []);
 
   /** Deletes the account and everything stored for it, on the server and on this phone. */
@@ -154,8 +168,8 @@ export function AppDataProvider({ children }) {
     await api.deleteMyData();
     clearLocalFor(uid);
     resetData();
-    refreshHistory(); refreshLog(); refreshPlan();
-  }, [uid, clearLocalFor, resetData, refreshHistory, refreshLog, refreshPlan]);
+    refreshHistory(); refreshLog(); refreshPlan(); refreshWeek();
+  }, [uid, clearLocalFor, resetData, refreshHistory, refreshLog, refreshPlan, refreshWeek]);
 
   // ── Scan and food log ──
   /** Runs a scan on a photo Blob. Throws ApiError / Error with a readable message. */
@@ -176,28 +190,65 @@ export function AppDataProvider({ children }) {
     }
     refreshHistory();
     refreshPlan();
+    refreshWeek();
     return result;
-  }, [user?.city, uid, keepThumbnails, refreshHistory, refreshPlan]);
+  }, [user?.city, uid, keepThumbnails, refreshHistory, refreshPlan, refreshWeek]);
 
   const saveFoods = useCallback(async (foods) => {
     const saved = await api.saveLog(foods);
-    await Promise.all([refreshLog(), refreshPlan()]);
+    await Promise.all([refreshLog(), refreshPlan(), refreshWeek()]);
     return saved;
-  }, [refreshLog, refreshPlan]);
+  }, [refreshLog, refreshPlan, refreshWeek]);
 
   const clearThumbs = useCallback(() => { setThumbs({}); remove(userKey(uid, 'thumbs')); }, [uid]);
 
   // ── Plan ──
   const addToPlan = useCallback(async (food, kind) => {
     await api.addPlanItem(food, kind);
-    await refreshPlan();
-  }, [refreshPlan]);
-  const removeFromPlan = useCallback(async (id) => { await api.removePlanItem(id); await refreshPlan(); }, [refreshPlan]);
-  const setPlanTarget = useCallback(async (id, days) => { await api.setPlanTarget(id, days); await refreshPlan(); }, [refreshPlan]);
+    await Promise.all([refreshPlan(), refreshWeek()]);
+  }, [refreshPlan, refreshWeek]);
+  const removeFromPlan = useCallback(async (id) => { await api.removePlanItem(id); await Promise.all([refreshPlan(), refreshWeek()]); }, [refreshPlan, refreshWeek]);
+  const setPlanTarget = useCallback(async (id, days) => { await api.setPlanTarget(id, days); await Promise.all([refreshPlan(), refreshWeek()]); }, [refreshPlan, refreshWeek]);
   const tickFood = useCallback(async (food, done) => {
     await api.checkPlanFood(food, done);
-    await Promise.all([refreshPlan(), refreshLog()]);
-  }, [refreshPlan, refreshLog]);
+    await Promise.all([refreshPlan(), refreshLog(), refreshWeek()]);
+  }, [refreshPlan, refreshLog, refreshWeek]);
+
+  // The phone's calendar date, re-checked every minute so the journey and reminders roll over at midnight without a reload.
+  const [todayKey, setTodayKey] = useState(() => localDateKey(new Date()));
+  useEffect(() => {
+    const id = setInterval(() => setTodayKey((k) => { const n = localDateKey(new Date()); return n === k ? k : n; }), 60000);
+    return () => clearInterval(id);
+  }, []);
+  const journey = useMemo(
+    () => buildJourney({ scans: history?.scans || [], program: history?.program || null, cadence, now: new Date() }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [history, cadence, todayKey]
+  );
+
+  const setCadence = useCallback((days) => {
+    if (!CADENCES.includes(days)) return;
+    setCadenceState(days);
+    write(userKey(uid, 'cadence'), days);
+  }, [uid]);
+
+  // In-app reminders (the bell). Worked out here from data already loaded; nothing is sent anywhere.
+  const notifications = useMemo(
+    () => (uid ? buildNotifications({ history, plan, week, cadence, now: new Date() }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [uid, history, plan, week, cadence, todayKey]
+  );
+  const unreadNotes = useMemo(() => {
+    const seen = new Set(readNotes);
+    return notifications.filter((n) => !seen.has(n.id)).length;
+  }, [notifications, readNotes]);
+  const markNotesRead = useCallback(() => {
+    setReadNotes((prev) => {
+      const next = [...new Set([...prev, ...notifications.map((n) => n.id)])].slice(-80);
+      write(userKey(uid, 'notesRead'), next);
+      return next;
+    });
+  }, [notifications, uid]);
 
   // Components read a simple "profile": the account's name and city plus the on-phone preference.
   const profile = useMemo(
@@ -206,13 +257,15 @@ export function AppDataProvider({ children }) {
   );
 
   const value = useMemo(() => ({
-    user, profile, sessionMessage, sessionKey, lastScan, thumbs, history, historyError, foodLog, foodNames, plan, planError,
+    user, profile, sessionMessage, sessionKey, lastScan, thumbs, history, historyError, foodLog, foodNames, plan, planError, week,
+    cadence, setCadence, journey, notifications, unreadNotes, markNotesRead, readNotes,
     signUp, logIn, logOut, updateProfile, changePassword, deleteAccount, deleteMyData,
-    runScan, saveFoods, refreshHistory, refreshPlan, clearThumbs,
+    runScan, saveFoods, refreshHistory, refreshPlan, refreshWeek, clearThumbs,
     addToPlan, removeFromPlan, setPlanTarget, tickFood
-  }), [user, profile, sessionMessage, sessionKey, lastScan, thumbs, history, historyError, foodLog, foodNames, plan, planError,
+  }), [user, profile, sessionMessage, sessionKey, lastScan, thumbs, history, historyError, foodLog, foodNames, plan, planError, week,
+    cadence, setCadence, journey, notifications, unreadNotes, markNotesRead, readNotes,
     signUp, logIn, logOut, updateProfile, changePassword, deleteAccount, deleteMyData,
-    runScan, saveFoods, refreshHistory, refreshPlan, clearThumbs,
+    runScan, saveFoods, refreshHistory, refreshPlan, refreshWeek, clearThumbs,
     addToPlan, removeFromPlan, setPlanTarget, tickFood]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
